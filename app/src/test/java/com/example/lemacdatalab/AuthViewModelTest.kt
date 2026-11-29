@@ -1,6 +1,8 @@
 package com.example.lemacdatalab
 
+import com.example.lemacdatalab.data.model.Usuario
 import com.example.lemacdatalab.data.repository.InMemoryUserRepository
+import com.example.lemacdatalab.data.repository.UserRepository
 import com.example.lemacdatalab.ui.viewmodel.AuthViewModel
 import com.example.lemacdatalab.utils.ConsentimientoInfo
 import org.junit.Assert.assertEquals
@@ -10,6 +12,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 class AuthViewModelTest {
 
@@ -30,6 +35,32 @@ class AuthViewModelTest {
         assertTrue(viewModel.ejecutarLogin())
         assertEquals("Usuario_Prueba_01", viewModel.uiState.value.sesionUsuario)
         assertNull(viewModel.uiState.value.errorAuth)
+    }
+
+    /**
+     * PRUEBA CON MOCKITO (SIMULACIÓN DE RESPUESTA / STUBBING):
+     * - Función probada: AuthViewModel.ejecutarLogin()
+     * - Objeto simulado con Mockito: UserRepository (mock)
+     * - Comportamiento verificado: Se programa la respuesta simulada (stubbing) con `whenever/thenReturn`
+     *   para simular el retorno exitoso de un usuario desde el repositorio, verificando que la sesión cambie.
+     * - Importancia: Demuestra la simulación de componentes y verificación de invocaciones con Mockito.
+     */
+    @Test
+    fun `login con credenciales validas valida y simula respuesta utilizando Mockito`() {
+        val userRepositoryMock = mock<UserRepository>()
+        val usuarioSimulado = Usuario("Usuario_Mockito", "mockito@lemac.cl", "1234")
+        whenever(userRepositoryMock.validarLogin("mockito@lemac.cl", "1234")).thenReturn(usuarioSimulado)
+
+        val customAuthViewModel = AuthViewModel(userRepositoryMock)
+        customAuthViewModel.onAliasLoginChanged("mockito@lemac.cl")
+        customAuthViewModel.onPasswordLoginChanged("1234")
+
+        assertTrue(customAuthViewModel.ejecutarLogin())
+        assertEquals("Usuario_Mockito", customAuthViewModel.uiState.value.sesionUsuario)
+        assertNull(customAuthViewModel.uiState.value.errorAuth)
+
+        // Verificación con Mockito: validarLogin fue llamado con los argumentos correctos
+        verify(userRepositoryMock).validarLogin("mockito@lemac.cl", "1234")
     }
 
     @Test

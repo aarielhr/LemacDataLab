@@ -2,6 +2,7 @@ package com.example.lemacdatalab
 
 import com.example.lemacdatalab.data.model.Ambitos
 import com.example.lemacdatalab.data.repository.InMemoryRegistroRepository
+import com.example.lemacdatalab.data.repository.RegistroRepository
 import com.example.lemacdatalab.ui.viewmodel.RegistroViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -10,6 +11,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 /**
  * Pruebas unitarias para RegistroViewModel.
@@ -126,6 +132,31 @@ class RegistroViewModelTest {
 
         // Un ViewModel nuevo sobre el mismo repositorio ve el registro guardado
         assertNotNull(RegistroViewModel(repository).getRegistroById(nuevoId!!))
+    }
+
+    /**
+     * PRUEBA CON MOCKITO (VERIFICACIÓN DE COMPORTAMIENTO CON MOCK):
+     * - Función probada: RegistroViewModel.validarYGuardar()
+     * - Objeto simulado con Mockito: RegistroRepository (mock)
+     * - Comportamiento verificado: Se simula la carga del repositorio y se comprueba mediante `verify`
+     *   que el método `guardar()` se invoque exactamente 1 vez con la nueva lista al ingresar datos válidos.
+     * - Importancia: Demuestra la verificación de interacción de llamadas a métodos externos usando Mockito.
+     */
+    @Test
+    fun `datos validos guardan y verifican llamada al repositorio utilizando Mockito`() {
+        val repositoryMock = mock<RegistroRepository>()
+        whenever(repositoryMock.cargar()).thenReturn(emptyList())
+        val customViewModel = RegistroViewModel(repositoryMock)
+
+        customViewModel.onAmbitoChanged(Ambitos.HABILIDADES_DBT)
+        customViewModel.onTipoActividadChanged("Mente Sabia")
+        customViewModel.onDesencadenanteChanged("Discusión en el trabajo")
+        customViewModel.onNivelIntensidadChanged(8f)
+
+        assertTrue(customViewModel.validarYGuardar())
+
+        // Verificación con Mockito: el repositorio fue llamado exactamente 1 vez para guardar
+        verify(repositoryMock, times(1)).guardar(any())
     }
 
     /**

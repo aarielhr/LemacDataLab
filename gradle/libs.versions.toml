@@ -15,8 +15,12 @@ playServicesLocation = "21.4.0"
 securityCrypto = "1.1.0"
 retrofit = "2.11.0"
 kotlinxCoroutines = "1.10.2"
+mockitoCore = "5.12.0"
+mockitoKotlin = "5.3.1"
 
 [libraries]
+mockito-core = { group = "org.mockito", name = "mockito-core", version.ref = "mockitoCore" }
+mockito-kotlin = { group = "org.mockito.kotlin", name = "mockito-kotlin", version.ref = "mockitoKotlin" }
 androidx-security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "securityCrypto" }
 retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
 retrofit-converter-gson = { group = "com.squareup.retrofit2", name = "converter-gson", version.ref = "retrofit" }

@@ -11,6 +11,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
+/**
+ * Pruebas unitarias para RegistroViewModel.
+ * Verifica validaciones de formulario, reglas de negocio de dominio y resolución de fallas.
+ */
 class RegistroViewModelTest {
 
     private lateinit var repository: InMemoryRegistroRepository
@@ -22,6 +26,15 @@ class RegistroViewModelTest {
         viewModel = RegistroViewModel(repository)
     }
 
+    /**
+     * PRUEBA 2: CASO INVÁLIDO O DE BORDE
+     * - Función probada: RegistroViewModel.validarYGuardar()
+     * - Datos de entrada: Formulario con tipoActividad = "" (vacío).
+     * - Resultado esperado: La función devuelve false, genera un mensaje de error y no incrementa los registros.
+     * - Assert utilizado: assertFalse(resultado), assertNotNull(tipoActividadError), assertEquals(cantidadInicial, ...)
+     * - Comportamiento verificado: Bloqueo de guardado cuando falta el campo obligatorio de tipo de actividad.
+     * - Importancia: Evita la creación de entradas incompletas o vacías en la base de datos.
+     */
     @Test
     fun `tipo de actividad vacio muestra error y no guarda`() {
         val cantidadInicial = viewModel.registros.value.size
@@ -33,6 +46,14 @@ class RegistroViewModelTest {
         assertEquals(cantidadInicial, viewModel.registros.value.size)
     }
 
+    /**
+     * PRUEBA REGLA DE DOMINIO: HABILIDADES DBT
+     * - Función probada: RegistroViewModel.validarYGuardar()
+     * - Datos de entrada: ámbito = HABILIDADES_DBT, tipoActividad = "Mente Sabia", desencadenante = ""
+     * - Resultado esperado: false (error de regla de negocio en desencadenante).
+     * - Assert utilizado: assertFalse(), assertNotNull()
+     * - Comportamiento verificado: Exigencia de desencadenante en DBT.
+     */
     @Test
     fun `DBT sin desencadenante muestra error de regla de dominio`() {
         viewModel.onAmbitoChanged(Ambitos.HABILIDADES_DBT)
@@ -42,6 +63,13 @@ class RegistroViewModelTest {
         assertNotNull(viewModel.formUiState.value.desencadenanteError)
     }
 
+    /**
+     * PRUEBA REGLA DE DOMINIO: ADICCIONES
+     * - Función probada: RegistroViewModel.validarYGuardar()
+     * - Datos de entrada: ámbito = ADICCIONES, tipoActividad = "Control de Craving", desencadenante = ""
+     * - Resultado esperado: false (error de regla de negocio en desencadenante).
+     * - Assert utilizado: assertFalse(), assertNotNull()
+     */
     @Test
     fun `Adicciones sin desencadenante muestra error de regla de dominio`() {
         viewModel.onAmbitoChanged(Ambitos.ADICCIONES)
@@ -51,6 +79,13 @@ class RegistroViewModelTest {
         assertNotNull(viewModel.formUiState.value.desencadenanteError)
     }
 
+    /**
+     * PRUEBA REGLA DE DOMINIO: NEURODESARROLLO
+     * - Función probada: RegistroViewModel.validarYGuardar()
+     * - Datos de entrada: ámbito = NEURODESARROLLO, tipoActividad = "Pausa de autorregulación", desencadenante = ""
+     * - Resultado esperado: true (Neurodesarrollo no exige desencadenante obligatoriamente).
+     * - Assert utilizado: assertTrue(), assertNull()
+     */
     @Test
     fun `Neurodesarrollo no exige desencadenante`() {
         viewModel.onAmbitoChanged(Ambitos.NEURODESARROLLO)
@@ -60,6 +95,15 @@ class RegistroViewModelTest {
         assertNull(viewModel.formUiState.value.desencadenanteError)
     }
 
+    /**
+     * PRUEBA 1: CASO VÁLIDO
+     * - Función probada: RegistroViewModel.validarYGuardar()
+     * - Datos de entrada: Datos completos y válidos en ámbito DBT con coordenadas GPS.
+     * - Resultado esperado: true (El registro se crea, se agrega al inicio de la lista y se persiste).
+     * - Assert utilizado: assertTrue(), assertNotNull(), assertEquals()
+     * - Comportamiento verificado: Correcto procesamiento, creación de ID y almacenamiento.
+     * - Importancia: Garantiza que la funcionalidad principal de guardado opere sin fallos.
+     */
     @Test
     fun `datos validos agregan el registro al inicio y lo persisten`() {
         val cantidadInicial = viewModel.registros.value.size
@@ -84,6 +128,44 @@ class RegistroViewModelTest {
         assertNotNull(RegistroViewModel(repository).getRegistroById(nuevoId!!))
     }
 
+    /**
+     * PRUEBA 3: DETECCIÓN Y CORRECCIÓN DE ERROR / CASO DE BORDE
+     * - Función probada: RegistroViewModel.onNivelIntensidadChanged(intensidad)
+     * - Datos de entrada: Float.NaN (valor numérico no válido o Indefinido).
+     * - Resultado esperado: La función reemplaza Float.NaN por 5f (valor por defecto dentro del rango válido [1..10]).
+     * - Assert utilizado: assertEquals(5f, viewModel.formUiState.value.nivelIntensidad, 0f)
+     * - Comportamiento verificado: Protección de límites numéricos contra valores NaN en el slider.
+     * - Importancia: Previene la corrupción del modelo donde Float.NaN.toInt() producía 0, fuera del rango 1..10.
+     */
+    @Test
+    fun `deteccion y correccion de error - valor NaN en intensidad asigna valor por defecto dentro del rango`() {
+        viewModel.onNivelIntensidadChanged(Float.NaN)
+
+        assertEquals(5f, viewModel.formUiState.value.nivelIntensidad, 0f)
+    }
+
+    /**
+     * PRUEBA DE LÍMITES NUMÉRICOS DE INTENSIDAD
+     * - Función probada: RegistroViewModel.onNivelIntensidadChanged(intensidad)
+     * - Datos de entrada: 42f (exceso superior) y -3f (exceso inferior).
+     * - Resultado esperado: Acotado estrictamente entre 1f y 10f.
+     * - Assert utilizado: assertEquals(10f, ...), assertEquals(1f, ...)
+     */
+    @Test
+    fun `la intensidad se limita al rango 1 a 10`() {
+        viewModel.onNivelIntensidadChanged(42f)
+        assertEquals(10f, viewModel.formUiState.value.nivelIntensidad, 0f)
+
+        viewModel.onNivelIntensidadChanged(-3f)
+        assertEquals(1f, viewModel.formUiState.value.nivelIntensidad, 0f)
+    }
+
+    /**
+     * PRUEBA DE ESTADO GPS
+     * - Función probada: onObteniendoUbicacionChanged, onUbicacionError, onUbicacionObtenida, onLimpiarUbicacion
+     * - Datos de entrada: Coordenadas y mensajes de estado.
+     * - Resultado esperado: La UI reacciona y refleja los cambios de ubicación.
+     */
     @Test
     fun `gestion de estado de ubicacion GPS funciona correctamente`() {
         viewModel.onObteniendoUbicacionChanged(true)
@@ -104,15 +186,13 @@ class RegistroViewModelTest {
         assertNull(viewModel.formUiState.value.longitud)
     }
 
-    @Test
-    fun `la intensidad se limita al rango 1 a 10`() {
-        viewModel.onNivelIntensidadChanged(42f)
-        assertEquals(10f, viewModel.formUiState.value.nivelIntensidad, 0f)
-
-        viewModel.onNivelIntensidadChanged(-3f)
-        assertEquals(1f, viewModel.formUiState.value.nivelIntensidad, 0f)
-    }
-
+    /**
+     * PRUEBA OPERACIÓN DELETE DEL CRUD
+     * - Función probada: RegistroViewModel.eliminarRegistro(id)
+     * - Datos de entrada: ID de un registro existente.
+     * - Resultado esperado: El registro es eliminado de la lista y no se encuentra al buscarlo.
+     * - Assert utilizado: assertNull(viewModel.getRegistroById(id))
+     */
     @Test
     fun `eliminar quita el registro`() {
         val id = viewModel.registros.value.first().id
@@ -122,6 +202,13 @@ class RegistroViewModelTest {
         assertNull(viewModel.getRegistroById(id))
     }
 
+    /**
+     * PRUEBA DE PERSISTENCIA TRAS VACIAR LISTA
+     * - Función probada: RegistroViewModel.eliminarRegistro(id)
+     * - Datos de entrada: Eliminación de todos los elementos.
+     * - Resultado esperado: La lista queda vacía y no reaparecen datos de ejemplo.
+     * - Assert utilizado: assertTrue(lista.isEmpty())
+     */
     @Test
     fun `borrar todos los registros no hace reaparecer los de ejemplo`() {
         viewModel.registros.value.map { it.id }.forEach { viewModel.eliminarRegistro(it) }
@@ -130,6 +217,13 @@ class RegistroViewModelTest {
         assertTrue(RegistroViewModel(repository).registros.value.isEmpty())
     }
 
+    /**
+     * PRUEBA DE REINICIO AL CAMBIAR ÁMBITO
+     * - Función probada: RegistroViewModel.onAmbitoChanged(nuevoAmbito)
+     * - Datos de entrada: Cambiar el ámbito seleccionado.
+     * - Resultado esperado: El campo tipoActividad se limpia a "".
+     * - Assert utilizado: assertEquals("", ...)
+     */
     @Test
     fun `cambiar de ambito limpia el tipo de actividad`() {
         viewModel.onTipoActividadChanged("Algo")

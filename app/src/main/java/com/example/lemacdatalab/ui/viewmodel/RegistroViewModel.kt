@@ -59,7 +59,10 @@ class RegistroViewModel(
     }
 
     fun onNivelIntensidadChanged(intensidad: Float) {
-        _formUiState.update { it.copy(nivelIntensidad = intensidad.coerceIn(1f, 10f)) }
+        // Corrección de error/bug: Float.NaN.coerceIn(1f, 10f) devuelve NaN en Kotlin,
+        // lo que convertía la intensidad a 0. Se asegura el rango válido [1f, 10f] o 5f por defecto.
+        val nivelSeguro = if (intensidad.isNaN()) 5f else intensidad.coerceIn(1f, 10f)
+        _formUiState.update { it.copy(nivelIntensidad = nivelSeguro) }
     }
 
     fun onDesencadenanteChanged(desencadenante: String) {

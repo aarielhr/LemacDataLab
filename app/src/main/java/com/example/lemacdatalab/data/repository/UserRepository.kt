@@ -19,6 +19,14 @@ interface UserRepository {
     fun getSesionActual(): String?
     fun guardarSesionActual(alias: String?)
     fun getUsuarioActual(alias: String?): Usuario?
+
+    companion object {
+        fun esEmailValido(email: String): Boolean {
+            val emailTrim = email.trim().lowercase()
+            val regex = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\$")
+            return regex.matches(emailTrim)
+        }
+    }
 }
 
 class PreferencesUserRepository(context: Context) : UserRepository {
@@ -38,7 +46,7 @@ class PreferencesUserRepository(context: Context) : UserRepository {
             return Pair(false, "Debes aceptar el consentimiento informado para poder registrarte.")
         }
         if (aliasTrim.length < 3) return Pair(false, "El alias debe tener al menos 3 caracteres")
-        if (!emailTrim.contains("@") || !emailTrim.contains(".")) return Pair(false, "Correo electrónico inválido")
+        if (!UserRepository.esEmailValido(emailTrim)) return Pair(false, "Correo electrónico inválido")
         if (password.length < 4) return Pair(false, "La contraseña debe tener al menos 4 caracteres")
 
         val usuarios = cargarUsuarios().toMutableList()
@@ -127,7 +135,7 @@ class InMemoryUserRepository(
             return Pair(false, "Debes aceptar el consentimiento informado para poder registrarte.")
         }
         if (aliasTrim.length < 3) return Pair(false, "El alias debe tener al menos 3 caracteres")
-        if (!emailTrim.contains("@")) return Pair(false, "Correo electrónico inválido")
+        if (!UserRepository.esEmailValido(emailTrim)) return Pair(false, "Correo electrónico inválido")
         if (password.length < 4) return Pair(false, "La contraseña debe tener al menos 4 caracteres")
 
         if (usuarios.any { it.alias.equals(aliasTrim, ignoreCase = true) }) {

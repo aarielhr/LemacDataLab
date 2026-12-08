@@ -10,7 +10,7 @@ App Android (Kotlin + Jetpack Compose, Material 3)
 app/src/main/java/com/example/lemacdatalab/
 ├── data/
 │   ├── model/        Modelos (RegistroAutoReporte, Actividad, Ambitos)
-│   ├── local/        JsonCodec (JSON ↔ modelos), LocalPreferencesStorage, SeedData
+│   ├── local/        Room: AppDatabase, entity/RegistroEntity, dao/RegistroDao; JsonCodec, LocalPreferencesStorage (usuarios/sesión), SeedData
 │   ├── remote/       API Retrofit para GET /actividades
 │   └── repository/   Repositorios local/en memoria y remoto
 ├── utils/            LocationHelper (Play Services FusedLocationProviderClient)

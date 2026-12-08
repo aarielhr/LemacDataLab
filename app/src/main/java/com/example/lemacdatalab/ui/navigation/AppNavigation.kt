@@ -26,7 +26,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.example.lemacdatalab.data.repository.PreferencesRegistroRepository
+import com.example.lemacdatalab.data.local.AppDatabase
+import com.example.lemacdatalab.data.repository.RoomRegistroRepository
 import com.example.lemacdatalab.data.repository.PreferencesUserRepository
 import com.example.lemacdatalab.ui.screens.ConfiguracionNotificacionesScreen
 import com.example.lemacdatalab.ui.screens.DetalleRegistroScreen
@@ -75,7 +76,7 @@ fun AppNavigation() {
         factory = viewModelFactoryOf { AuthViewModel(PreferencesUserRepository(appContext)) }
     )
     val registroViewModel: RegistroViewModel = viewModel(
-        factory = viewModelFactoryOf { RegistroViewModel(PreferencesRegistroRepository(appContext)) }
+        factory = viewModelFactoryOf { RegistroViewModel(RoomRegistroRepository(AppDatabase.getInstance(appContext).registroDao())) }
     )
     val actividadesViewModel: ActividadesViewModel = viewModel(
         factory = viewModelFactoryOf { ActividadesViewModel() }

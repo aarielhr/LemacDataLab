@@ -9,6 +9,14 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
@@ -21,6 +29,7 @@ import org.mockito.kotlin.whenever
  * Pruebas unitarias para RegistroViewModel.
  * Verifica validaciones de formulario, reglas de negocio de dominio y resolución de fallas.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class RegistroViewModelTest {
 
     private lateinit var repository: InMemoryRegistroRepository
@@ -28,8 +37,15 @@ class RegistroViewModelTest {
 
     @Before
     fun setUp() {
+        // viewModelScope usa Dispatchers.Main; en tests se reemplaza por uno que ejecuta de inmediato
+        Dispatchers.setMain(UnconfinedTestDispatcher())
         repository = InMemoryRegistroRepository()
         viewModel = RegistroViewModel(repository)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
     }
 
     /**
@@ -139,13 +155,13 @@ class RegistroViewModelTest {
      * - Función probada: RegistroViewModel.validarYGuardar()
      * - Objeto simulado con Mockito: RegistroRepository (mock)
      * - Comportamiento verificado: Se simula la carga del repositorio y se comprueba mediante `verify`
-     *   que el método `guardar()` se invoque exactamente 1 vez con la nueva lista al ingresar datos válidos.
+     *   que el método `insertar()` se invoque exactamente 1 vez con el nuevo registro al ingresar datos válidos.
      * - Importancia: Demuestra la verificación de interacción de llamadas a métodos externos usando Mockito.
      */
     @Test
-    fun `datos validos guardan y verifican llamada al repositorio utilizando Mockito`() {
+    fun `datos validos guardan y verifican llamada al repositorio utilizando Mockito`() = runTest {
         val repositoryMock = mock<RegistroRepository>()
-        whenever(repositoryMock.cargar()).thenReturn(emptyList())
+        whenever(repositoryMock.observarRegistros()).thenReturn(flowOf(emptyList()))
         val customViewModel = RegistroViewModel(repositoryMock)
 
         customViewModel.onAmbitoChanged(Ambitos.HABILIDADES_DBT)
@@ -155,8 +171,30 @@ class RegistroViewModelTest {
 
         assertTrue(customViewModel.validarYGuardar())
 
-        // Verificación con Mockito: el repositorio fue llamado exactamente 1 vez para guardar
-        verify(repositoryMock, times(1)).guardar(any())
+        // Verificación con Mockito: el repositorio fue llamado exactamente 1 vez para insertar
+        verify(repositoryMock, times(1)).insertar(any())
+    }
+
+    /**
+     * PRUEBA UPDATE DEL CRUD
+     * - Función probada: RegistroViewModel.validarYGuardar() en modo edición
+     * - Datos de entrada: un registro existente cargado en el formulario y con el tipo de actividad modificado.
+     * - Resultado esperado: se actualiza el mismo registro (mismo id), sin duplicarlo ni cambiar su fecha.
+     * - Assert utilizado: assertEquals(cantidad, ...), assertEquals(nuevoTipo, ...)
+     */
+    @Test
+    fun `editar actualiza el registro existente sin duplicarlo`() {
+        val original = viewModel.registros.value.first()
+        val cantidadInicial = viewModel.registros.value.size
+
+        viewModel.cargarParaEdicion(original.id)
+        viewModel.onTipoActividadChanged("Tipo editado")
+        assertTrue(viewModel.validarYGuardar())
+
+        assertEquals(cantidadInicial, viewModel.registros.value.size)
+        val editado = viewModel.getRegistroById(original.id)!!
+        assertEquals("Tipo editado", editado.tipoActividad)
+        assertEquals(original.fechaHora, editado.fechaHora)
     }
 
     /**

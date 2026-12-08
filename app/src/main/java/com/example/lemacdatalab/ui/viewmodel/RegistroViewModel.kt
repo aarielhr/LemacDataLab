@@ -1,14 +1,18 @@
 package com.example.lemacdatalab.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.lemacdatalab.data.model.Ambitos
 import com.example.lemacdatalab.data.model.RegistroAutoReporte
 import com.example.lemacdatalab.data.repository.InMemoryRegistroRepository
 import com.example.lemacdatalab.data.repository.RegistroRepository
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.util.UUID
 
 class RegistroViewModel(
@@ -21,8 +25,10 @@ class RegistroViewModel(
     private val _filtroAmbito = MutableStateFlow("Todos")
     val filtroAmbito: StateFlow<String> = _filtroAmbito.asStateFlow()
 
-    private val _registros = MutableStateFlow(repository.cargar())
-    val registros: StateFlow<List<RegistroAutoReporte>> = _registros.asStateFlow()
+    // La lista viene de Room (vía Repository) como Flow: cada insert/update/delete
+    // vuelve a emitir la lista y la interfaz se recompone sola.
+    val registros: StateFlow<List<RegistroAutoReporte>> = repository.observarRegistros()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     fun prepararNuevoFormulario(aliasActual: String) {
         _formUiState.value = RegistroFormUiState(aliasUsuario = aliasActual)
@@ -159,14 +165,13 @@ class RegistroViewModel(
             longitud = currentState.longitud
         )
 
-        val nuevaLista = if (registroExistente != null) {
-            _registros.value.map { if (it.id == registroExistente.id) registroProcesado else it }
-        } else {
-            listOf(registroProcesado) + _registros.value
+        viewModelScope.launch {
+            if (registroExistente != null) {
+                repository.actualizar(registroProcesado)
+            } else {
+                repository.insertar(registroProcesado)
+            }
         }
-
-        _registros.value = nuevaLista
-        repository.guardar(nuevaLista)
 
         _formUiState.update {
             RegistroFormUiState(
@@ -183,14 +188,12 @@ class RegistroViewModel(
     }
 
     fun eliminarRegistro(id: String) {
-        val nuevaLista = _registros.value.filterNot { it.id == id }
-        _registros.value = nuevaLista
-        repository.guardar(nuevaLista)
+        viewModelScope.launch { repository.eliminar(id) }
     }
 
     fun limpiarMensajeExito() {
         _formUiState.update { it.copy(mensajeExito = null, registroCreadoId = null) }
     }
 
-    fun getRegistroById(id: String): RegistroAutoReporte? = _registros.value.find { it.id == id }
+    fun getRegistroById(id: String): RegistroAutoReporte? = registros.value.find { it.id == id }
 }
